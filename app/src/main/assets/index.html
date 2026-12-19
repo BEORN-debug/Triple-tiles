@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Новогодние три плитки</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:linear-gradient(160deg,#102b47,#174b53 65%,#102b47);color:#fff;min-height:100vh;padding:14px}
+main{max-width:520px;margin:auto}.top{text-align:center}.top h1{font-size:25px;margin:6px 0}.sub{color:#d5e9e9;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}.stat{background:#ffffff16;border:1px solid #ffffff2b;border-radius:13px;padding:9px;text-align:center}.stat b{display:block;font-size:20px}.stat small{color:#d5e9e9}
+.panel{background:#ffffff12;border:1px solid #ffffff2b;border-radius:18px;padding:13px;margin:10px 0}.progress{height:7px;background:#ffffff25;border-radius:9px;overflow:hidden;margin-top:8px}.progress span{display:block;height:100%;background:#f5cf66;width:0}
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:13px 0}.tile{aspect-ratio:1;border:0;border-radius:12px;background:linear-gradient(145deg,#fff,#dce8e7);font-size:clamp(22px,6vw,32px);box-shadow:0 3px 0 #9eaaa9;cursor:pointer;color:#143448}.tile:active{transform:translateY(2px);box-shadow:0 1px 0 #9eaaa9}.tile:disabled{opacity:.35}
+.tray{display:flex;gap:7px;min-height:55px;align-items:center;justify-content:center}.slot{width:43px;height:47px;border:1px dashed #ffffff70;border-radius:10px;display:grid;place-items:center;font-size:25px;background:#ffffff0b}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.bonus{border:0;border-radius:12px;padding:10px 4px;background:#f4d36d;color:#263b42;font-weight:750;min-height:59px}.bonus:disabled{opacity:.42}.bonus span{display:block;font-size:11px;font-weight:500;margin-top:3px}
+.message{text-align:center;min-height:24px;color:#ffe7a2;font-size:13px}.bottom{display:flex;gap:8px}.bottom button{flex:1;background:#ffffff1a;border:1px solid #ffffff38;color:white;border-radius:10px;padding:10px}.snow{position:fixed;top:-20px;pointer-events:none;color:#fff9;animation:fall linear infinite}@keyframes fall{to{transform:translateY(110vh)}}
+</style></head><body><main>
+<div class="top"><div style="font-size:28px">🎄 ❄️ 🎁</div><h1>Новогодние три плитки</h1><div class="sub">Собери тройки и пройди все 10 000 уровней!</div></div>
+<div class="stats"><div class="stat"><b id="level">1</b><small>Уровень / 10 000</small></div><div class="stat"><b id="score">0</b><small>Очки</small></div><div class="stat"><b id="record">0</b><small>Рекорд</small></div></div>
+<section class="panel"><div style="display:flex;justify-content:space-between;gap:8px"><b>🎯 Собери <span id="goal">3</span> тройки</b><span id="done">0 / 3</span></div><div class="progress"><span id="bar"></span></div></section>
+<div class="board" id="board" aria-label="Игровое поле"></div>
+<section class="panel"><b>Твоя полка</b><div class="tray" id="tray"></div><div class="message" id="message" aria-live="polite">Выбери три одинаковые плитки!</div></section>
+<div class="actions">
+<button class="bonus" id="shuffle">🔀 Перемешать<span>Бонус</span></button>
+<button class="bonus" id="undo">↩️ Назад<span>Отменить ход</span></button>
+<button class="bonus" id="triple">🎯 Собрать три<span>Автотройка</span></button>
+</div>
+<div class="bottom" style="margin-top:9px"><button id="restart">Начать уровень заново</button><button id="help">Правила</button></div>
+</main>
+<script>
+(()=>{
+const icons=['🎄','🎁','⭐','🔔','❄️','🧦','🍬','🕯️','🦌','⛄','🍪','🎅'];
+const $=id=>document.getElementById(id);
+let level=1,score=0,record=0,board=[],tray=[],goal=3,done=0,history=[],busy=false;
+try{level=Math.max(1,Math.min(10000,+localStorage.nt_level||1));score=+localStorage.nt_score||0;record=+localStorage.nt_record||0}catch(e){}
+function save(){try{localStorage.nt_level=level;localStorage.nt_score=score;localStorage.nt_record=record}catch(e){}}
+function randIcon(){return icons[Math.floor(Math.random()*Math.min(icons.length,5+Math.floor(level/700)))]}
+function snapshot(){history.push(JSON.stringify({board,tray,score,done}));if(history.length>30)history.shift()}
+function makeLevel(){
+ const count=Math.min(36,18+Math.floor((level-1)/500));
+ let arr=[];for(let i=0;i<Math.ceil(count/3);i++){let x=randIcon();arr.push(x,x,x)}
+ while(arr.length<count)arr.push(randIcon());arr.sort(()=>Math.random()-.5);
+ board=arr.map((v,i)=>({id:i,v,open:true}));tray=[];done=0;
+ goal=Math.max(3,Math.min(12,3+Math.floor((level-1)/900)));
+ $('goal').textContent=goal;render();message('Выбери три одинаковые плитки!');
+}
+function message(t){$('message').textContent=t}
+function render(){
+ $('level').textContent=level.toLocaleString('ru-RU');$('score').textContent=score.toLocaleString('ru-RU');$('record').textContent=record.toLocaleString('ru-RU');
+ $('done').textContent=done+' / '+goal;$('bar').style.width=(done/goal*100)+'%';
+ $('board').style.gridTemplateColumns='repeat(6,1fr)';$('board').innerHTML='';
+ board.forEach((t,i)=>{let b=document.createElement('button');b.className='tile';b.textContent=t.v;b.setAttribute('aria-label','Плитка '+t.v);b.addEventListener('click',()=>pick(i));$('board').appendChild(b)});
+ $('tray').innerHTML='';for(let i=0;i<7;i++){let s=document.createElement('div');s.className='slot';s.textContent=tray[i]||'';$('tray').appendChild(s)}
+ $('undo').disabled=!history.length;$('triple').disabled=!hasTriple();
+}
+function hasTriple(){let c={};tray.forEach(x=>c[x]=(c[x]||0)+1);return Object.values(c).some(n=>n>=3)||board.some((x,i)=>board.slice(i+1).filter(y=>y.v===x.v).length>=2)}
+function pick(i){
+ if(busy||!board[i])return;
+ if(tray.length>=7){message('Полка заполнена! Используй бонус или отмени ход.');return}
+ snapshot();let v=board[i].v;board.splice(i,1);tray.push(v);
+ let n=tray.filter(x=>x===v).length;
+ if(n===3){tray=tray.filter(x=>x!==v);done++;score+=100;message('✨ Тройка собрана! +100 очков');}
+ else message('Плитка добавлена на полку.');
+ if(done>=goal){level=Math.min(10000,level+1);score+=250;record=Math.max(record,score);save();message(level===10000?'🏆 Максимальный уровень достигнут!':'🎉 Уровень пройден! +250 очков');render();setTimeout(makeLevel,900);return}
+ if(!board.length){message('Поле закончилось — начинаем новый расклад этого уровня.');setTimeout(makeLevel,700)}
+ record=Math.max(record,score);save();render();
+}
+function shuffle(){if(board.length<2)return;snapshot();for(let i=board.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[board[i],board[j]]=[board[j],board[i]]}message('🔀 Плитки перемешаны!');render()}
+function undo(){if(!history.length)return;let s=JSON.parse(history.pop());board=s.board;tray=s.tray;score=s.score;done=s.done;message('↩️ Последний ход отменён.');render();save()}
+function autoTriple(){
+ let all=tray.map((v,i)=>({v,from:'tray',i}));board.forEach((x,i)=>all.push({v:x.v,from:'board',i}));
+ let counts={};all.forEach(x=>counts[x.v]=(counts[x.v]||0)+1);
+ let v=Object.keys(counts).find(k=>counts[k]>=3);if(!v){message('Пока нет доступной тройки.');return}
+ snapshot();let need=3;
+ for(let i=tray.length-1;i>=0&&need;i--)if(tray[i]===v){tray.splice(i,1);need--}
+ for(let i=board.length-1;i>=0&&need;i--)if(board[i].v===v){board.splice(i,1);need--}
+ done++;score+=100;record=Math.max(record,score);save();message('🎯 Бонус собрал тройку! +100 очков');
+ if(done>=goal){level=Math.min(10000,level+1);score+=250;save();render();setTimeout(makeLevel,900)}else render()
+}
+$('shuffle').onclick=shuffle;$('undo').onclick=undo;$('triple').onclick=autoTriple;
+$('restart').onclick=()=>{snapshot();makeLevel()};$('help').onclick=()=>message('Нажимай плитки, собирай по три одинаковых. Не заполняй полку из 7 ячеек. Бонусы помогают пройти уровень.');
+makeLevel();
+for(let i=0;i<12;i++){let f=document.createElement('div');f.className='snow';f.textContent='❄';f.style.left=Math.random()*100+'%';f.style.animationDuration=(7+Math.random()*9)+'s';f.style.animationDelay=(-Math.random()*12)+'s';f.style.fontSize=(10+Math.random()*13)+'px';document.body.appendChild(f)}
+})();
+</script></body></html>
